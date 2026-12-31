@@ -1,0 +1,40 @@
+name: Expand Hospital Management System source
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  expand-source:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Expand clean source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          for part in 00 01 02 03 04; do
+            if [ ! -f ".hms-upload/part-${part}" ]; then
+              echo "Waiting for source segment ${part}; a later upload will trigger this workflow again."
+              exit 0
+            fi
+          done
+          cat .hms-upload/part-00 .hms-upload/part-01 .hms-upload/part-02 .hms-upload/part-03 .hms-upload/part-04 \
+            | base64 --decode \
+            | xz --decompress --stdout \
+            | tar --extract --file -
+          rm -rf .hms-upload
+          rm -f .github/workflows/expand-source.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit -m "Deploy Hospital Management System v1 source"
+          git push origin HEAD:main
