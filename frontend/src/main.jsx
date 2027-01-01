@@ -5,10 +5,10 @@ import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import './index.css'
 
-const initialTheme = localStorage.getItem('northstar-theme')
-const startDark = initialTheme !== 'light'
-document.documentElement.classList.toggle('dark', startDark)
-document.documentElement.style.colorScheme = startDark ? 'dark' : 'light'
+// Northstar is intentionally dark-only. Ignore stale light-theme preferences.
+document.documentElement.classList.add('dark')
+document.documentElement.style.colorScheme = 'dark'
+localStorage.setItem('northstar-theme', 'dark')
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
