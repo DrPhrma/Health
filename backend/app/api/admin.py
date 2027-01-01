@@ -24,7 +24,7 @@ def patient_summary(user: User):
     p = user.patient_profile
     return {"id": user.id, "full_name": user.full_name, "email": user.email, "phone": user.phone,
             "uhid": p.uhid if p else "", "intake_submitted_at": p.intake_submitted_at if p else None,
-            "archived": bool(p and p.archived_at), "created_at": user.created_at}
+            "archived": bool(p and p.archived_at), "created_at": user.created_at, "last_updated": p.updated_at if p else user.created_at}
 
 
 @router.get("/overview")
@@ -32,14 +32,14 @@ def overview(admin: User = Depends(require_admin), db: Session = Depends(get_db)
     total = db.query(User).filter(User.role == "patient").count()
     active = db.query(User).join(PatientProfile).filter(User.role == "patient", User.is_active.is_(True), PatientProfile.archived_at.is_(None)).count()
     submitted = db.query(PatientProfile).filter(PatientProfile.intake_submitted_at.is_not(None)).count()
-    today = datetime.now(timezone.utc).date()
-    appointments_today = db.query(Appointment).filter(func.date(Appointment.starts_at) == today.isoformat(), Appointment.status != "cancelled").count()
-    upcoming = db.query(Appointment).filter(Appointment.starts_at >= datetime.now(timezone.utc), Appointment.status.in_(["scheduled", "confirmed"])).count()
+    total_records = db.query(PatientRecord).filter(PatientRecord.is_archived.is_(False)).count()
+    diagnosis_records = db.query(PatientRecord).filter(PatientRecord.is_archived.is_(False), PatientRecord.record_type == "diagnosis").count()
+    treatment_records = db.query(PatientRecord).filter(PatientRecord.is_archived.is_(False), PatientRecord.record_type == "treatment").count()
     recent_patients = db.query(User).filter(User.role == "patient").order_by(User.created_at.desc()).limit(6).all()
     activities = db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(8).all()
     return {
         "stats": {"total_patients": total, "active_patients": active, "intake_submissions": submitted,
-                  "appointments_today": appointments_today, "upcoming_appointments": upcoming},
+                  "total_records": total_records, "diagnosis_records": diagnosis_records, "treatment_records": treatment_records},
         "recent_patients": [patient_summary(u) for u in recent_patients],
         "recent_activity": [{"id": x.id, "action": x.action, "entity_type": x.entity_type,
                              "created_at": x.created_at} for x in activities],
@@ -135,11 +135,25 @@ def archive_patient(patient_id: int, admin: User = Depends(require_admin), db: S
     user = db.query(User).filter(User.id == patient_id, User.role == "patient").first()
     if not user or not user.patient_profile:
         raise HTTPException(404, "Patient not found.")
-    user.patient_profile.archived_at = datetime.now(timezone.utc)
-    user.is_active = False
-    log_action(db, admin.id, "patient_archived", "patient", patient_id)
-    db.commit()
+    if user.patient_profile.archived_at is None:
+        user.patient_profile.archived_at = datetime.now(timezone.utc)
+        user.is_active = False
+        log_action(db, admin.id, "patient_archived", "patient", patient_id)
+        db.commit()
     return {"message": "Patient archived. Historical records have been retained."}
+
+
+@router.post("/patients/{patient_id}/unarchive")
+def unarchive_patient(patient_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.id == patient_id, User.role == "patient").first()
+    if not user or not user.patient_profile:
+        raise HTTPException(404, "Patient not found.")
+    if user.patient_profile.archived_at is not None:
+        user.patient_profile.archived_at = None
+        user.is_active = True
+        log_action(db, admin.id, "patient_unarchived", "patient", patient_id)
+        db.commit()
+    return {"message": "Patient account restored and can sign in again."}
 
 
 @router.get("/departments")

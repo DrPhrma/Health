@@ -53,7 +53,7 @@ function addDemoAudit(state,action,entityType,entityId) {
   state.audit=state.audit.slice(0,150)
 }
 function demoPatientRow(patient) {
-  return {id:patient.id,full_name:patient.full_name,email:patient.email,phone:patient.phone||'',uhid:patient.uhid,created_at:patient.created_at,archived:Boolean(patient.archived)}
+  return {id:patient.id,full_name:patient.full_name,email:patient.email,phone:patient.phone||'',uhid:patient.uhid,created_at:patient.created_at,last_updated:patient.profile?.updated_at||patient.profile?.intake_submitted_at||patient.created_at,archived:Boolean(patient.archived)}
 }
 function demoAppointmentRow(state,appointment) {
   const patient=state.patients.find(x=>x.id===appointment.patient_id)
@@ -78,7 +78,7 @@ function demoApi(path,options={}) {
     if(!patient) return {profile:{}}
     if(method==='GET') return {profile:{...patient.profile,uhid:patient.uhid,full_name:patient.full_name}}
     if(method==='PUT') {
-      patient.profile={...patient.profile,...body,intake_submitted_at:new Date().toISOString()}
+      patient.profile={...patient.profile,...body,intake_submitted_at:new Date().toISOString(),updated_at:new Date().toISOString()}
       addDemoAudit(state,'patient_profile_updated','patient',patient.id); save()
       return {...patient.profile,uhid:patient.uhid,full_name:patient.full_name}
     }
@@ -125,7 +125,7 @@ function demoApi(path,options={}) {
     return demoPatientRow(patient)
   }
 
-  const patientMatch=pathname.match(/^\/api\/admin\/patients\/(\d+)(?:\/(profile|archive|records(?:\/upload|\/\d+(?:\/archive)?)?))?$/)
+  const patientMatch=pathname.match(/^\/api\/admin\/patients\/(\d+)(?:\/(profile|archive|unarchive|records(?:\/upload|\/\d+(?:\/archive)?)?))?$/)
   if(patientMatch) {
     const patientId=Number(patientMatch[1])
     const suffix=patientMatch[2]||''
@@ -137,12 +137,16 @@ function demoApi(path,options={}) {
       return demoPatientRow(patient)
     }
     if(suffix==='profile'&&method==='PATCH') {
-      patient.profile={...patient.profile,...body}; addDemoAudit(state,'patient_profile_updated_by_admin','patient',patient.id); save()
+      patient.profile={...patient.profile,...body,updated_at:new Date().toISOString()}; addDemoAudit(state,'patient_profile_updated_by_admin','patient',patient.id); save()
       return patient.profile
     }
     if(suffix==='archive'&&method==='POST') {
       patient.archived=true; addDemoAudit(state,'patient_archived','patient',patient.id); save()
       return {message:'Patient archived.'}
+    }
+    if(suffix==='unarchive'&&method==='POST') {
+      patient.archived=false; addDemoAudit(state,'patient_unarchived','patient',patient.id); save()
+      return {message:'Patient restored.'}
     }
     if(suffix==='records'&&method==='GET') return state.records.filter(x=>x.patient_id===patientId&&!x.is_archived)
     if(suffix==='records'&&method==='POST') {

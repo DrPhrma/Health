@@ -5,7 +5,13 @@ import { Alert, Loading, PageTitle } from '../../components/Primitives'
 
 export default function Overview({go}){
  const [data,setData]=useState(null);const [error,setError]=useState('')
- useEffect(()=>{api('/api/admin/overview').then(setData).catch(e=>setError(e.message))},[])
+ useEffect(()=>{
+ const refresh=()=>api('/api/admin/overview').then(setData).catch(e=>setError(e.message))
+ refresh()
+ const timer=window.setInterval(refresh,10000)
+ window.addEventListener('focus',refresh)
+ return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh)}
+},[])
  if(error)return <Alert>{error}</Alert>
  if(!data)return <Loading label="Loading patient records overview…"/>
  const s=data.stats
