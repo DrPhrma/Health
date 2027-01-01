@@ -139,3 +139,34 @@ html.dark .admin-panel .text-amber-800 { color:#e8c47f !important; }
 
 .admin-status-pill.closed { color:#a14452; background:#fdecef; }
 html.dark .admin-status-pill.closed { color:#fda4af; background:#4a202d; }
+
+
+/* Dark-only application foundation */
+html, body, #root { min-height:100%; background:#07111f; color:#e5edf8; color-scheme:dark; }
+body { background:#07111f; color:#e5edf8; }
+html.dark body { background:#07111f; color:#e5edf8; }
+html.dark .surface { border-color:#26384f; background:#101d30; color:#e5edf8; box-shadow:0 12px 32px rgba(0,0,0,.2); }
+html.dark .app-shell { background:#081322; color:#e5edf8; }
+html.dark .app-header { border-color:#22334a; background:rgba(10,23,40,.96); color:#e5edf8; }
+html.dark .privacy-note { border:1px solid #26384f; background:#14243a; }
+html.dark .input, html.dark input, html.dark textarea, html.dark select { border-color:#344a65; background:#0d1a2b; color:#e5edf8; color-scheme:dark; }
+html.dark .input::placeholder, html.dark input::placeholder, html.dark textarea::placeholder { color:#7186a2; }
+html.dark .label { color:#b9c9dc; }
+html.dark .btn-secondary { border-color:#344a65; background:#14243a; color:#c7d7ea; }
+html.dark .btn-secondary:hover { border-color:#4c6e99; background:#1a304b; }
+html.dark .bg-white { background-color:#101d30 !important; }
+html.dark .bg-slate-50, html.dark .bg-slate-50\/70 { background-color:#14243a !important; }
+html.dark .bg-blue-50, html.dark .bg-blue-50\/70 { background-color:#172f50 !important; }
+html.dark .text-slate-900, html.dark .text-slate-800, html.dark .text-ink { color:#e5edf8 !important; }
+html.dark .text-slate-700, html.dark .text-slate-600 { color:#c0cee0 !important; }
+html.dark .text-slate-500 { color:#91a4bd !important; }
+html.dark .border-slate-200, html.dark .border-slate-100 { border-color:#26384f !important; }
+html.dark .bg-emerald-50 { background-color:#12372f !important; }
+html.dark .text-emerald-800, html.dark .text-emerald-700 { color:#8be7c3 !important; }
+html.dark .bg-rose-50 { background-color:#40202b !important; }
+html.dark .text-rose-800, html.dark .text-rose-700 { color:#fda4af !important; }
+html.dark .bg-teal-50 { background-color:#123b39 !important; }
+html.dark .text-teal-700 { color:#7be0c1 !important; }
+html.dark .bg-violet-50 { background-color:#292044 !important; }
+html.dark .text-violet-700 { color:#c4b5fd !important; }
+html.dark .theme-toggle { display:none !important; }
