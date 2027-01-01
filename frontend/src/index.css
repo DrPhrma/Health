@@ -132,3 +132,6 @@ html.dark .admin-panel .bg-slate-50 { background:#15273e !important; }
 html.dark .admin-panel .bg-blue-50 { background:#172f50 !important; }
 html.dark .admin-panel .text-amber-900 { color:#f6d38c !important; }
 html.dark .admin-panel .text-amber-800 { color:#e8c47f !important; }
+
+.admin-status-pill.closed { color:#a14452; background:#fdecef; }
+html.dark .admin-status-pill.closed { color:#fda4af; background:#4a202d; }
