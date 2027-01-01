@@ -11,7 +11,6 @@ import Appointments from './admin/Appointments'
 import Directory from './admin/Directory'
 import Audit from './admin/Audit'
 import PasswordDialog from '../components/PasswordDialog'
-import ThemeToggle from '../components/ThemeToggle'
 
 const groups = [
   { label: 'Command centre', items: [['overview', 'Overview', LayoutDashboard]] },
@@ -95,7 +94,6 @@ export default function AdminPage() {
           <span className={`admin-environment hidden sm:inline-flex ${demoMode ? 'preview' : 'live'}`}>
             <span className="h-1.5 w-1.5 rounded-full bg-current"/>{demoMode ? 'LOCAL DEMO' : 'CONNECTED'}
           </span>
-          <ThemeToggle/>
           <div className="hidden text-right md:block">
             <div className="max-w-[170px] truncate text-xs font-bold">{user?.full_name || 'Administrator'}</div>
             <div className="text-[10px] text-slate-400">Super administrator</div>
