@@ -5,6 +5,11 @@ import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import './index.css'
 
+const initialTheme = localStorage.getItem('northstar-theme')
+const startDark = initialTheme !== 'light'
+document.documentElement.classList.toggle('dark', startDark)
+document.documentElement.style.colorScheme = startDark ? 'dark' : 'light'
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter basename={import.meta.env.BASE_URL}>

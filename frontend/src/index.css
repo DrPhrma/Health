@@ -46,3 +46,43 @@ button { cursor: pointer; }
 .dark .theme-toggle { color:#e8c86a; background:#142238; border-color:#34445d; }
 .dark .surface .text-slate-400 { color:#91a2b9 !important; }
 @media print { .no-print { display: none !important; } body { background: white; } .surface { box-shadow: none; } }
+
+
+/* Consistent dark theme across public pages, patient portal and admin console. */
+html.dark { color-scheme:dark; background:#0b1220; }
+html.dark body, html.dark #root { min-height:100vh; background:#0b1220; color:#e5edf8; }
+html.dark .app-shell, html.dark [class~="bg-[#f4f7fb]"], html.dark .bg-canvas { background-color:#0b1220 !important; color:#e5edf8; }
+html.dark .app-header, html.dark [class~="bg-white/95"] { background:rgba(14,25,43,.97) !important; border-color:#26354b !important; color:#e5edf8; }
+html.dark [class~="bg-white"] { background-color:#111c2e !important; }
+html.dark .surface { background:#111c2e; border-color:#293a52; box-shadow:0 12px 36px rgba(0,0,0,.2); }
+html.dark .input { background:#0c1728; color:#e5edf8; border-color:#344760; }
+html.dark .input::placeholder { color:#8496ae; }
+html.dark .input:focus { border-color:#6da0ef; box-shadow:0 0 0 3px rgba(77,137,232,.2); }
+html.dark .label { color:#b5c2d5; }
+html.dark .btn-secondary { background:#17263c !important; border-color:#344760 !important; color:#e0e9f5 !important; }
+html.dark .btn-secondary:hover { background:#20334e !important; }
+html.dark .btn-danger { background:rgba(190,49,63,.15); border-color:rgba(248,113,113,.28); color:#fda4af; }
+html.dark .table-row { border-color:#293a52; }
+html.dark .border-slate-200, html.dark .border-slate-100, html.dark .border-blue-100 { border-color:#293a52 !important; }
+html.dark .bg-slate-50, html.dark .bg-slate-100 { background-color:#17263c !important; }
+html.dark [class~="bg-[#f4f8fe]"], html.dark .bg-blue-50, html.dark .bg-brand-soft { background-color:#152b49 !important; }
+html.dark .bg-blue-100, html.dark .bg-teal-50, html.dark .bg-violet-50, html.dark .bg-amber-50 { background-color:#1b2b43 !important; }
+html.dark .bg-emerald-50, html.dark .bg-emerald-100 { background-color:rgba(16,185,129,.14) !important; }
+html.dark .bg-rose-50 { background-color:rgba(244,63,94,.14) !important; }
+html.dark .text-ink, html.dark .text-slate-900, html.dark .text-slate-800, html.dark .text-slate-700 { color:#e7eef9 !important; }
+html.dark .text-slate-600 { color:#c7d3e3 !important; }
+html.dark .text-slate-500 { color:#b0bfd2 !important; }
+html.dark .text-slate-400 { color:#91a2b9 !important; }
+html.dark .text-brand { color:#82b2ff !important; }
+html.dark .text-blue-900 { color:#c9ddff !important; }
+html.dark .text-emerald-700 { color:#6ee7b7 !important; }
+html.dark .text-rose-700, html.dark .text-rose-600 { color:#fda4af !important; }
+html.dark .text-amber-700 { color:#fcd34d !important; }
+html.dark .kicker { color:#83b5ff; }
+html.dark .sidebar-link { color:#aebdd2 !important; }
+html.dark .sidebar-link:hover { color:#fff !important; background:rgba(255,255,255,.08); }
+html.dark .sidebar-link.active { color:#fff !important; background:#245fca; }
+html.dark .theme-toggle { color:#f5d77a; background:#17263c; border-color:#344760; }
+html.dark .theme-toggle:hover { background:#20334e; }
+html.dark .app-header button:not(.theme-toggle):hover { background:rgba(255,255,255,.08); }
+@media (max-width:640px) { .container-wide { width:min(100% - 28px,1160px); } }
