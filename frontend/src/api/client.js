@@ -271,8 +271,10 @@ function demoApi(path,options={}) {
   }
 
   if(pathname.startsWith('/api/admin/audit')&&method==='GET') return state.audit.slice(0,150)
-  if(pathname.startsWith('/api/files/')||pathname.startsWith('/api/admin/files/')) return new Blob([],{type:'application/octet-stream'})
-  if(method!=='GET') return {ok:true}
+  if(pathname.startsWith('/api/files/')||pathname.startsWith('/api/admin/files/')) {
+    throw new Error('File downloads are unavailable in the browser-only demo.')
+  }
+  if(method!=='GET') throw new Error('This action is not implemented in the browser-only demo.')
   return []
 }
 
