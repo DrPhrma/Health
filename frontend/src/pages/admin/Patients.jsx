@@ -7,7 +7,7 @@ const newPatient={full_name:'',email:'',phone:'',password:''}
 function exportPatients(rows){
   const columns=['full_name','email','phone','uhid','created_at','status']
   const escape=value=>'"'+String(value??'').replace(/"/g,'""')+'"'
-  const csv=[columns.join(','),...rows.map(p=>columns.map(key=>escape(key==='status'?(p.archived?'Archived':'Active'):p[key])).join(',')).join('\r\n')
+  const csv=[columns.join(','),...rows.map(p=>columns.map(key=>escape(key==='status'?(p.archived?'Archived':'Active'):p[key])).join(','))].join('\\r\\n')
   const blob=new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'})
   const url=URL.createObjectURL(blob)
   const anchor=document.createElement('a')
