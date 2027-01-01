@@ -11,6 +11,11 @@ export function AuthProvider({ children }) {
       setUser(role === 'admin' ? { id: 1, full_name: 'Demo Administrator', email: 'admin@northstar.demo', role: 'admin' } : { id: 101, full_name: 'Aarav Sharma', email: 'patient@northstar.demo', role: 'patient' })
       setLoading(false); return
     }
+    if (window.location.hostname.endsWith('github.io')) {
+      setUser(null)
+      setLoading(false)
+      return
+    }
     api('/api/auth/me').then(setUser).catch(() => setUser(null)).finally(() => setLoading(false))
   }, [])
   const login = async (email, password) => { const value = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }); setUser(value); return value }

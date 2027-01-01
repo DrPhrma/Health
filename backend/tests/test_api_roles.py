@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -7,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 from app.api import admin, auth, patient
 from app.core.security import hash_password
 from app.db.session import Base, get_db
-from app.models import User
+from app.models import User, Appointment
 
 
 def build_test_app():
@@ -57,6 +58,43 @@ def test_patient_and_admin_routes_are_role_separated():
                 assert login.json()["role"] == "admin"
                 assert admin_client.get("/api/admin/overview").status_code == 200
                 assert admin_client.get("/api/patient/profile").status_code == 403
+    finally:
+        api_app.dependency_overrides.clear()
+        engine.dispose()
+
+
+
+def test_patient_appointments_never_expose_internal_notes():
+    api_app, engine = build_test_app()
+    Session = sessionmaker(bind=engine)
+    try:
+        with TestClient(api_app) as patient_client:
+            registered = patient_client.post("/api/auth/register", json={
+                "full_name": "Appointment Patient", "email": "visit@example.com",
+                "phone": "", "password": "PatientPassword#2027"
+            })
+            assert registered.status_code == 201
+            patient_id = registered.json()["id"]
+
+            db = Session()
+            try:
+                db.add(Appointment(
+                    patient_id=patient_id,
+                    starts_at=datetime(2027, 1, 5, 9, 30, tzinfo=timezone.utc),
+                    duration_minutes=30,
+                    appointment_type="OPD",
+                    status="scheduled",
+                    notes="INTERNAL STAFF NOTE - DO NOT EXPOSE"
+                ))
+                db.commit()
+            finally:
+                db.close()
+
+            response = patient_client.get("/api/patient/appointments")
+            assert response.status_code == 200
+            assert len(response.json()) == 1
+            assert "notes" not in response.json()[0]
+            assert "INTERNAL STAFF NOTE" not in response.text
     finally:
         api_app.dependency_overrides.clear()
         engine.dispose()

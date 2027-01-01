@@ -18,7 +18,7 @@ def set_session(response: Response, user: User):
         value=create_access_token(user.id, user.role),
         httponly=True,
         secure=settings.cookie_secure,
-        samesite="lax",
+        samesite="none" if settings.cookie_secure else "lax",
         max_age=8 * 60 * 60,
         path="/",
     )

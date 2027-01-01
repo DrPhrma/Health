@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity, ArrowUpRight, CalendarClock, CalendarDays, CheckCircle2,
   ClipboardCheck, FileText, RefreshCw, Stethoscope, Users, Building2,
@@ -16,23 +16,26 @@ export default function Overview({ go }) {
   const [error, setError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [lastUpdated, setLastUpdated] = useState(null)
+  const refreshLock = useRef(false)
 
   async function refresh(silent = false) {
+    if (refreshLock.current) return
+    refreshLock.current = true
     if (!silent) setRefreshing(true)
     try {
-      const [overview, appointments, doctors, departments, patients] = await Promise.all([
+      const [overview, appointments, doctors, departments] = await Promise.all([
         api('/api/admin/overview'),
         api('/api/admin/appointments'),
         api('/api/admin/doctors'),
-        api('/api/admin/departments'),
-        api('/api/admin/patients?status=active')
+        api('/api/admin/departments')
       ])
-      setBundle({ overview, appointments, doctors, departments, patients })
+      setBundle({ overview, appointments, doctors, departments })
       setError('')
       setLastUpdated(new Date())
     } catch (e) {
       setError(e.message || 'Unable to load the hospital overview.')
     } finally {
+      refreshLock.current = false
       setRefreshing(false)
     }
   }
@@ -63,8 +66,9 @@ export default function Overview({ go }) {
       const d = new Date(item.starts_at)
       return d >= startToday && d < endWeek
     })
-    const activePatients = bundle.patients.length
-    const pendingIntake = bundle.patients.filter(patient => !patient.intake_submitted_at).length
+    const activePatients = bundle.overview.stats.active_patients ?? 0
+    const pendingIntake = bundle.overview.stats.pending_intake ??
+      Math.max(0, activePatients - (bundle.overview.stats.active_intake_submissions ?? bundle.overview.stats.intake_submissions ?? 0))
     const activeDoctors = bundle.doctors.filter(item => item.is_active)
     const activeDepartments = bundle.departments.filter(item => item.is_active)
     const week = Array.from({ length: 7 }, (_, index) => {

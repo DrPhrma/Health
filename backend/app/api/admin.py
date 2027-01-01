@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.api.deps import require_admin, get_current_user
 from app.core.config import settings
 from app.core.security import hash_password
@@ -32,6 +32,11 @@ def overview(admin: User = Depends(require_admin), db: Session = Depends(get_db)
     total = db.query(User).filter(User.role == "patient").count()
     active = db.query(User).join(PatientProfile).filter(User.role == "patient", User.is_active.is_(True), PatientProfile.archived_at.is_(None)).count()
     submitted = db.query(PatientProfile).filter(PatientProfile.intake_submitted_at.is_not(None)).count()
+    active_submitted = db.query(PatientProfile).join(User).filter(
+        User.role == "patient", User.is_active.is_(True), PatientProfile.archived_at.is_(None),
+        PatientProfile.intake_submitted_at.is_not(None)
+    ).count()
+    pending_intake = max(0, active - active_submitted)
     total_records = db.query(PatientRecord).filter(PatientRecord.is_archived.is_(False)).count()
     diagnosis_records = db.query(PatientRecord).filter(PatientRecord.is_archived.is_(False), PatientRecord.record_type == "diagnosis").count()
     treatment_records = db.query(PatientRecord).filter(PatientRecord.is_archived.is_(False), PatientRecord.record_type == "treatment").count()
@@ -47,18 +52,23 @@ def overview(admin: User = Depends(require_admin), db: Session = Depends(get_db)
         key = f"{year:04d}-{month_number:02d}"
         month_labels.append(key)
         month_counts[key] = 0
-    cutoff_key = month_labels[0]
-    patient_dates = db.query(User.created_at).filter(User.role == "patient").all()
+    cutoff_date = datetime.strptime(month_labels[0] + "-01", "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    patient_dates = db.query(User.created_at).filter(
+        User.role == "patient", User.created_at >= cutoff_date
+    ).all()
     for (created_at,) in patient_dates:
         if created_at:
             key = created_at.strftime("%Y-%m")
             if key in month_counts:
                 month_counts[key] += 1
     registrations_by_month = [{"month": key, "count": month_counts[key]} for key in month_labels]
-    recent_patients = db.query(User).filter(User.role == "patient").order_by(User.created_at.desc()).limit(6).all()
+    recent_patients = db.query(User).options(joinedload(User.patient_profile)).filter(
+        User.role == "patient"
+    ).order_by(User.created_at.desc()).limit(6).all()
     activities = db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(8).all()
     return {
         "stats": {"total_patients": total, "active_patients": active, "intake_submissions": submitted,
+                  "active_intake_submissions": active_submitted, "pending_intake": pending_intake,
                   "total_records": total_records, "diagnosis_records": diagnosis_records, "treatment_records": treatment_records},
         "registrations_by_month": registrations_by_month,
         "recent_patients": [patient_summary(u) for u in recent_patients],
@@ -72,7 +82,7 @@ def list_patients(status: str = "all", include_archived: bool | None = None,
                   admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     if status not in {"all", "active", "archived"}:
         raise HTTPException(422, "Status must be all, active or archived.")
-    query = db.query(User).join(PatientProfile).filter(User.role == "patient")
+    query = db.query(User).options(joinedload(User.patient_profile)).join(PatientProfile).filter(User.role == "patient")
     if status == "active" or (include_archived is False and status == "all"):
         query = query.filter(PatientProfile.archived_at.is_(None))
     elif status == "archived":
@@ -90,7 +100,7 @@ def search_patients(payload: dict, status: str = "all",
     if not term:
         return []
     like = f"%{term[:100]}%"
-    query = db.query(User).join(PatientProfile).outerjoin(
+    query = db.query(User).options(joinedload(User.patient_profile)).join(PatientProfile).outerjoin(
         PatientRecord, PatientRecord.patient_id == User.id
     ).filter(
         User.role == "patient",
@@ -240,7 +250,7 @@ def archive_department(department_id: int, admin: User = Depends(require_admin),
 
 @router.get("/doctors")
 def list_doctors(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    rows = db.query(Doctor).order_by(Doctor.full_name).all()
+    rows = db.query(Doctor).options(joinedload(Doctor.department)).order_by(Doctor.full_name).all()
     return [{"id": d.id, "full_name": d.full_name, "qualification": d.qualification, "specialty": d.specialty,
              "department_id": d.department_id, "department": d.department.name if d.department else "General",
              "visiting_hours": d.visiting_hours, "bio": d.bio, "is_active": d.is_active} for d in rows]
@@ -281,7 +291,9 @@ def archive_doctor(doctor_id: int, admin: User = Depends(require_admin), db: Ses
 
 @router.get("/appointments")
 def list_appointments(admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    rows = db.query(Appointment).order_by(Appointment.starts_at.desc()).limit(500).all()
+    rows = db.query(Appointment).options(
+        joinedload(Appointment.patient), joinedload(Appointment.doctor), joinedload(Appointment.department)
+    ).order_by(Appointment.starts_at.desc()).limit(500).all()
     return [{"id": a.id, "patient_id": a.patient_id, "patient_name": a.patient.full_name,
              "doctor_id": a.doctor_id, "doctor": a.doctor.full_name if a.doctor else "Unassigned",
              "department_id": a.department_id, "department": a.department.name if a.department else "Unassigned",

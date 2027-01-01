@@ -16,6 +16,7 @@ def ensure_no_booking_conflict(db: Session, starts_at, duration_minutes: int, do
     ends_at = starts_at + timedelta(minutes=duration_minutes)
     query = db.query(Appointment).filter(
         Appointment.status.in_(ACTIVE_STATUSES),
+        Appointment.starts_at >= starts_at - timedelta(minutes=240),
         Appointment.starts_at < ends_at,
     )
     # Use the appointment's stored duration to check interval overlap.

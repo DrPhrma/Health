@@ -62,6 +62,44 @@ function demoAppointmentRow(state,appointment) {
   return {...appointment,patient_name:patient?.full_name||'Patient',doctor:doctor?.full_name||'Doctor not assigned',department:department?.name||'Department not assigned'}
 }
 
+function validateDemoAppointment(state, payload, excludeId = null) {
+  const patientId = Number(payload.patient_id)
+  const patient = state.patients.find(item => item.id === patientId && !item.archived)
+  if (!patient) throw new Error('Active patient not found.')
+  const doctorId = payload.doctor_id ? Number(payload.doctor_id) : null
+  const departmentId = payload.department_id ? Number(payload.department_id) : null
+  if (doctorId && !state.doctors.some(item => item.id === doctorId && item.is_active)) {
+    throw new Error('Active doctor not found.')
+  }
+  if (departmentId && !state.departments.some(item => item.id === departmentId && item.is_active)) {
+    throw new Error('Active department not found.')
+  }
+  const start = new Date(payload.starts_at)
+  const duration = Number(payload.duration_minutes ?? 30)
+  if (!Number.isFinite(start.getTime())) throw new Error('Choose a valid appointment date and time.')
+  if (!Number.isInteger(duration) || duration < 10 || duration > 240) {
+    throw new Error('Appointment duration must be between 10 and 240 minutes.')
+  }
+  const end = new Date(start.getTime() + duration * 60000)
+  for (const existing of state.appointments) {
+    if (existing.id === excludeId || !['scheduled', 'confirmed'].includes(existing.status)) continue
+    const existingStart = new Date(existing.starts_at)
+    const existingDuration = Number(existing.duration_minutes || 30)
+    if (!Number.isFinite(existingStart.getTime())) continue
+    const existingEnd = new Date(existingStart.getTime() + existingDuration * 60000)
+    if (start < existingEnd && existingStart < end) {
+      if (Number(existing.patient_id) === patientId) {
+        throw new Error('This patient already has an overlapping appointment.')
+      }
+      if (doctorId && Number(existing.doctor_id) === doctorId) {
+        throw new Error('This doctor already has an overlapping appointment.')
+      }
+    }
+  }
+  return { ...payload, patient_id: patientId, doctor_id: doctorId, department_id: departmentId,
+    starts_at: start.toISOString(), duration_minutes: duration }
+}
+
 function demoApi(path,options={}) {
   const pathname=path.split('?')[0]
   const method=(options.method||'GET').toUpperCase()
@@ -182,7 +220,8 @@ function demoApi(path,options={}) {
 
   if(pathname==='/api/admin/appointments'&&method==='GET') return [...state.appointments].sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at)).map(x=>demoAppointmentRow(state,x))
   if(pathname==='/api/admin/appointments'&&method==='POST') {
-    const item={id:state.nextAppointmentId++,...body,status:'scheduled'}
+    const validated = validateDemoAppointment(state, body)
+    const item={id:state.nextAppointmentId++,...validated,status:'scheduled'}
     state.appointments.push(item); addDemoAudit(state,'appointment_created','appointment',item.id); save()
     return demoAppointmentRow(state,item)
   }
@@ -191,11 +230,15 @@ function demoApi(path,options={}) {
     const item=state.appointments.find(x=>x.id===Number(appointmentMatch[1]))
     if(!item) throw new Error('Appointment not found.')
     if(appointmentMatch[2]==='status'&&method==='PATCH') {
+      if (!['scheduled','confirmed','completed','cancelled','no_show'].includes(body.status)) {
+        throw new Error('Invalid appointment status.')
+      }
       item.status=body.status; addDemoAudit(state,'appointment_status_changed','appointment',item.id); save()
       return {id:item.id,status:item.status}
     }
     if(!appointmentMatch[2]&&method==='PATCH') {
-      Object.assign(item,body); addDemoAudit(state,'appointment_rescheduled','appointment',item.id); save()
+      const validated = validateDemoAppointment(state, body, item.id)
+      Object.assign(item,validated); addDemoAudit(state,'appointment_rescheduled','appointment',item.id); save()
       return demoAppointmentRow(state,item)
     }
   }
@@ -238,11 +281,27 @@ export async function api(path,options={}) {
   const headers=new Headers(options.headers||{})
   headers.set('X-Requested-With','XMLHttpRequest')
   if(options.body&&!(options.body instanceof FormData)&&!headers.has('Content-Type')) headers.set('Content-Type','application/json')
-  const response=await fetch(API_BASE+path,{...options,headers,credentials:'include'})
-  const contentType=response.headers.get('content-type')||''
-  const data=contentType.includes('application/json')?await response.json():await response.blob()
-  if(!response.ok) throw new Error(data?.detail||'Request failed ('+response.status+')')
-  return data
+  const controller = new AbortController()
+  let timedOut = false
+  const timeoutId = window.setTimeout(() => { timedOut = true; controller.abort() }, 30000)
+  const forwardAbort = () => controller.abort()
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort()
+    else options.signal.addEventListener('abort', forwardAbort, { once: true })
+  }
+  try {
+    const response=await fetch(API_BASE+path,{...options,headers,credentials:'include',signal:controller.signal})
+    const contentType=response.headers.get('content-type')||''
+    const data=contentType.includes('application/json')?await response.json():await response.blob()
+    if(!response.ok) throw new Error(data?.detail||'Request failed ('+response.status+')')
+    return data
+  } catch (error) {
+    if (timedOut) throw new Error('The server took too long to respond. Please try again.')
+    throw error
+  } finally {
+    window.clearTimeout(timeoutId)
+    if (options.signal) options.signal.removeEventListener('abort', forwardAbort)
+  }
 }
 export async function downloadFile(path,filename) {
   const blob=await api(path)
@@ -253,5 +312,5 @@ export async function downloadFile(path,filename) {
   document.body.appendChild(anchor)
   anchor.click()
   anchor.remove()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000)
 }

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.api.deps import require_patient
 from app.db.session import get_db
 from app.models import User, PatientProfile, Appointment, PatientRecord
@@ -36,7 +36,9 @@ def update_profile(payload: ProfileIn, user: User = Depends(require_patient), db
 
 @router.get("/appointments")
 def my_appointments(user: User = Depends(require_patient), db: Session = Depends(get_db)):
-    rows = db.query(Appointment).filter(Appointment.patient_id == user.id).order_by(Appointment.starts_at.desc()).all()
+    rows = db.query(Appointment).options(
+        joinedload(Appointment.doctor), joinedload(Appointment.department)
+    ).filter(Appointment.patient_id == user.id).order_by(Appointment.starts_at.desc()).all()
     return [{"id": a.id, "starts_at": (a.starts_at.replace(tzinfo=timezone.utc) if a.starts_at.tzinfo is None else a.starts_at).isoformat(), "duration_minutes": a.duration_minutes,
              "appointment_type": a.appointment_type, "status": a.status,
              "doctor": a.doctor.full_name if a.doctor else None,
