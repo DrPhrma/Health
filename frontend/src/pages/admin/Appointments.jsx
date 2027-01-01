@@ -138,8 +138,8 @@ export default function Appointments() {
         type: item.appointment_type, status: item.status
       }
       return quote(values[field])
-    }).join(','))].join('\\r\\n')
-    const blob = new Blob(['\\ufeff', csv], { type: 'text/csv;charset=utf-8' })
+    }).join(','))].join('\r\n')
+    const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url

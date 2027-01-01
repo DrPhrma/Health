@@ -26,8 +26,8 @@ export default function Audit() {
   function exportCsv() {
     const fields = ['id', 'action', 'entity_type', 'entity_id', 'actor_id', 'created_at']
     const quote = value => '"' + String(value ?? '').replaceAll('"', '""') + '"'
-    const csv = [fields.join(','), ...filtered.map(row => fields.map(field => quote(row[field])).join(','))].join('\\r\\n')
-    const blob = new Blob(['\\ufeff', csv], { type: 'text/csv;charset=utf-8' })
+    const csv = [fields.join(','), ...filtered.map(row => fields.map(field => quote(row[field])).join(','))].join('\r\n')
+    const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
