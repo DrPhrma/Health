@@ -89,7 +89,7 @@ function demoApi(path,options={}) {
   }
   if(pathname==='/api/patient/appointments'&&method==='GET') {
     const patient=currentPatient()
-    return state.appointments.filter(x=>x.patient_id===patient?.id).map(x=>demoAppointmentRow(state,x))
+    return state.appointments.filter(x=>x.patient_id===patient?.id).map(x=>{const row=demoAppointmentRow(state,x);const {notes,...patientView}=row;return patientView})
   }
   if(pathname==='/api/public/departments'&&method==='GET') return state.departments.filter(x=>x.is_active)
   if(pathname==='/api/public/doctors'&&method==='GET') return state.doctors.filter(x=>x.is_active)
