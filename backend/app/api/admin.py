@@ -342,7 +342,7 @@ def archive_patient_record(patient_id: int, record_id: int, admin: User = Depend
 async def upload_patient_record(patient_id: int, record_type: str = Form(...), title: str = Form(...),
                                 patient_visible: bool = Form(False), body: str = Form(""),
                                 file: UploadFile = File(...), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    if record_type not in {"report", "prescription", "note"}: raise HTTPException(422, "Invalid record type.")
+    if record_type not in {"diagnosis", "treatment", "report", "prescription", "note"}: raise HTTPException(422, "Invalid record type.")
     if not db.query(User).filter(User.id == patient_id, User.role == "patient").first(): raise HTTPException(404, "Patient not found.")
     allowed = {"application/pdf": {".pdf"}, "image/jpeg": {".jpg", ".jpeg"}, "image/png": {".png"}}
     suffix = Path(file.filename or "").suffix.lower()

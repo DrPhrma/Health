@@ -95,14 +95,14 @@ function demoApi(path,options={}) {
   if(pathname==='/api/public/doctors'&&method==='GET') return state.doctors.filter(x=>x.is_active)
 
   if(pathname==='/api/admin/overview'&&method==='GET') {
-    const today=new Date().toDateString()
     return {
       stats:{
         total_patients:state.patients.length,
         active_patients:state.patients.filter(x=>!x.archived).length,
         intake_submissions:state.patients.filter(x=>x.profile?.intake_submitted_at).length,
-        appointments_today:state.appointments.filter(x=>new Date(x.starts_at).toDateString()===today&&x.status!=='cancelled').length,
-        upcoming_appointments:state.appointments.filter(x=>new Date(x.starts_at)>=new Date()&&['scheduled','confirmed'].includes(x.status)).length
+        total_records:state.records.filter(x=>!x.is_archived).length,
+        diagnosis_records:state.records.filter(x=>!x.is_archived&&x.record_type==='diagnosis').length,
+        treatment_records:state.records.filter(x=>!x.is_archived&&x.record_type==='treatment').length
       },
       recent_patients:[...state.patients].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,5).map(demoPatientRow),
       recent_activity:state.audit.slice(0,8)
