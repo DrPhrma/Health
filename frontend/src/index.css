@@ -86,3 +86,38 @@ html.dark .theme-toggle { color:#f5d77a; background:#17263c; border-color:#34476
 html.dark .theme-toggle:hover { background:#20334e; }
 html.dark .app-header button:not(.theme-toggle):hover { background:rgba(255,255,255,.08); }
 @media (max-width:640px) { .container-wide { width:min(100% - 28px,1160px); } }
+
+.print-document{display:none}
+@media print{
+  @page{size:A4;margin:16mm}
+  body{background:#fff!important;color:#111!important}
+  body[data-print-mode="patient-card"] *{visibility:hidden!important}
+  body[data-print-mode="patient-card"] .patient-id-print,
+  body[data-print-mode="patient-card"] .patient-id-print *{visibility:visible!important}
+  body[data-print-mode="patient-history"] *{visibility:hidden!important}
+  body[data-print-mode="patient-history"] .patient-history-print,
+  body[data-print-mode="patient-history"] .patient-history-print *{visibility:visible!important}
+  body[data-print-mode="admin-patient"] *{visibility:hidden!important}
+  body[data-print-mode="admin-patient"] .admin-file-print,
+  body[data-print-mode="admin-patient"] .admin-file-print *{visibility:visible!important}
+  .print-document,.admin-file-print{display:block!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;background:#fff!important;color:#111!important;padding:0!important}
+  .print-brand{font-size:18px;font-weight:900;letter-spacing:.12em;color:#17345b;margin-bottom:8px}
+  .print-subtitle{font-size:10px;letter-spacing:.16em;font-weight:800;color:#52647e;margin-bottom:20px}
+  .print-id-number{font-family:monospace;font-size:15px;font-weight:800;color:#245fca;margin:12px 0}
+  .print-document h1{font-size:24px;font-weight:800;margin:12px 0}
+  .print-document h2{font-size:14px;font-weight:800;border-bottom:1px solid #ccd5e1;padding-bottom:6px;margin:22px 0 10px}
+  .print-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+  .print-grid div,.print-stack div,.print-record{border:1px solid #dce3ec;border-radius:8px;padding:9px;break-inside:avoid}
+  .print-grid b,.print-stack b,.print-record b{display:block;font-size:10px;text-transform:uppercase;color:#52647e;margin-bottom:5px}
+  .print-grid span,.print-stack p,.print-record p{font-size:12px;white-space:pre-wrap;line-height:1.45;margin:0}
+  .print-stack,.print-record{display:grid;gap:8px;margin:8px 0}
+  .print-record span,.print-record small{font-size:10px;color:#66758b}
+  .print-footnote{margin-top:20px;border-top:1px solid #dce3ec;padding-top:10px;font-size:9px;color:#66758b}
+}
+
+@media print{
+ body[data-print-mode="patient-card"] .patient-id-print{
+  width:85mm!important;min-height:54mm!important;border:1px solid #b8c5d6!important;
+  border-radius:6mm!important;padding:9mm!important;box-sizing:border-box!important;
+ }
+}

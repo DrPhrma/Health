@@ -104,6 +104,10 @@ function demoApi(path,options={}) {
         diagnosis_records:state.records.filter(x=>!x.is_archived&&x.record_type==='diagnosis').length,
         treatment_records:state.records.filter(x=>!x.is_archived&&x.record_type==='treatment').length
       },
+      registrations_by_month:[
+        {month:'2026-08',count:0},{month:'2026-09',count:0},{month:'2026-10',count:0},
+        {month:'2026-11',count:0},{month:'2026-12',count:1},{month:'2027-01',count:1}
+      ],
       recent_patients:[...state.patients].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,5).map(demoPatientRow),
       recent_activity:state.audit.slice(0,8)
     }
@@ -111,12 +115,18 @@ function demoApi(path,options={}) {
 
   if(pathname==='/api/admin/patients/search'&&method==='POST') {
     const q=String(body.query||'').trim().toLowerCase()
-    if(!q) return state.patients.map(demoPatientRow)
-    return state.patients.filter(p=>[p.full_name,p.email,p.phone,p.uhid].some(v=>String(v||'').toLowerCase().includes(q))).map(demoPatientRow)
+    const status=new URLSearchParams(path.split('?')[1]||'').get('status')||'all'
+    return state.patients.filter(p=>{
+      const profile=Object.values(p.profile||{}).join(' ').toLowerCase()
+      const records=state.records.filter(r=>r.patient_id===p.id&&!r.is_archived).map(r=>[r.title,r.body].join(' ')).join(' ').toLowerCase()
+      const matches=!q||[p.full_name,p.email,p.phone,p.uhid,profile,records].some(v=>String(v||'').toLowerCase().includes(q))
+      const statusMatches=status==='all'||(status==='active'&&!p.archived)||(status==='archived'&&p.archived)
+      return matches&&statusMatches
+    }).map(demoPatientRow)
   }
   if(pathname==='/api/admin/patients'&&method==='GET') {
-    const includeArchived=path.includes('include_archived=true')
-    return state.patients.filter(p=>includeArchived||!p.archived).map(demoPatientRow)
+    const status=new URLSearchParams(path.split('?')[1]||'').get('status')||(path.includes('include_archived=true')?'all':'active')
+    return state.patients.filter(p=>status==='all'||(status==='active'&&!p.archived)||(status==='archived'&&p.archived)).map(demoPatientRow)
   }
   if(pathname==='/api/admin/patients'&&method==='POST') {
     const id=state.nextPatientId++
@@ -150,7 +160,7 @@ function demoApi(path,options={}) {
     }
     if(suffix==='records'&&method==='GET') return state.records.filter(x=>x.patient_id===patientId&&!x.is_archived)
     if(suffix==='records'&&method==='POST') {
-      const record={id:state.nextRecordId++,patient_id:patientId,...body,patient_visible:body.patient_visible===true||body.patient_visible==='true',created_at:new Date().toISOString(),is_archived:false,has_file:false}
+      const record={id:state.nextRecordId++,patient_id:patientId,...body,patient_visible:body.patient_visible===true||body.patient_visible==='true',created_at:new Date().toISOString(),record_date:body.record_date||new Date().toISOString().slice(0,10),is_archived:false,has_file:false}
       state.records.unshift(record); addDemoAudit(state,'patient_record_created','patient_record',record.id); save()
       return record
     }

@@ -1,7 +1,7 @@
 import json
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
@@ -35,11 +35,32 @@ def overview(admin: User = Depends(require_admin), db: Session = Depends(get_db)
     total_records = db.query(PatientRecord).filter(PatientRecord.is_archived.is_(False)).count()
     diagnosis_records = db.query(PatientRecord).filter(PatientRecord.is_archived.is_(False), PatientRecord.record_type == "diagnosis").count()
     treatment_records = db.query(PatientRecord).filter(PatientRecord.is_archived.is_(False), PatientRecord.record_type == "treatment").count()
+    month_labels = []
+    month_counts = {}
+    current = datetime.now(timezone.utc).date().replace(day=1)
+    for offset in range(5, -1, -1):
+        month_number = current.month - offset
+        year = current.year
+        while month_number <= 0:
+            month_number += 12
+            year -= 1
+        key = f"{year:04d}-{month_number:02d}"
+        month_labels.append(key)
+        month_counts[key] = 0
+    cutoff_key = month_labels[0]
+    patient_dates = db.query(User.created_at).filter(User.role == "patient").all()
+    for (created_at,) in patient_dates:
+        if created_at:
+            key = created_at.strftime("%Y-%m")
+            if key in month_counts:
+                month_counts[key] += 1
+    registrations_by_month = [{"month": key, "count": month_counts[key]} for key in month_labels]
     recent_patients = db.query(User).filter(User.role == "patient").order_by(User.created_at.desc()).limit(6).all()
     activities = db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(8).all()
     return {
         "stats": {"total_patients": total, "active_patients": active, "intake_submissions": submitted,
                   "total_records": total_records, "diagnosis_records": diagnosis_records, "treatment_records": treatment_records},
+        "registrations_by_month": registrations_by_month,
         "recent_patients": [patient_summary(u) for u in recent_patients],
         "recent_activity": [{"id": x.id, "action": x.action, "entity_type": x.entity_type,
                              "created_at": x.created_at} for x in activities],
@@ -47,24 +68,44 @@ def overview(admin: User = Depends(require_admin), db: Session = Depends(get_db)
 
 
 @router.get("/patients")
-def list_patients(include_archived: bool = False, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def list_patients(status: str = "all", include_archived: bool | None = None,
+                  admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    if status not in {"all", "active", "archived"}:
+        raise HTTPException(422, "Status must be all, active or archived.")
     query = db.query(User).join(PatientProfile).filter(User.role == "patient")
-    if not include_archived:
+    if status == "active" or (include_archived is False and status == "all"):
         query = query.filter(PatientProfile.archived_at.is_(None))
-    rows = query.order_by(User.created_at.desc()).limit(500).all()
+    elif status == "archived":
+        query = query.filter(PatientProfile.archived_at.is_not(None))
+    rows = query.order_by(User.created_at.desc()).limit(1000).all()
     return [patient_summary(u) for u in rows]
 
 
 @router.post("/patients/search")
-def search_patients(payload: dict, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def search_patients(payload: dict, status: str = "all",
+                    admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    if status not in {"all", "active", "archived"}:
+        raise HTTPException(422, "Status must be all, active or archived.")
     term = str(payload.get("query", "")).strip()
     if not term:
         return []
     like = f"%{term[:100]}%"
-    rows = db.query(User).join(PatientProfile).filter(
+    query = db.query(User).join(PatientProfile).outerjoin(
+        PatientRecord, PatientRecord.patient_id == User.id
+    ).filter(
         User.role == "patient",
-        or_(User.full_name.ilike(like), User.email.ilike(like), User.phone.ilike(like), PatientProfile.uhid.ilike(like))
-    ).order_by(User.created_at.desc()).limit(100).all()
+        or_(
+            User.full_name.ilike(like), User.email.ilike(like), User.phone.ilike(like),
+            PatientProfile.uhid.ilike(like), PatientProfile.self_reported_condition.ilike(like),
+            PatientProfile.existing_conditions.ilike(like), PatientProfile.symptoms.ilike(like),
+            PatientRecord.title.ilike(like), PatientRecord.body.ilike(like)
+        )
+    )
+    if status == "active":
+        query = query.filter(PatientProfile.archived_at.is_(None))
+    elif status == "archived":
+        query = query.filter(PatientProfile.archived_at.is_not(None))
+    rows = query.distinct().order_by(User.created_at.desc()).limit(250).all()
     return [patient_summary(u) for u in rows]
 
 
@@ -110,6 +151,8 @@ def update_patient(patient_id: int, payload: AdminPatientPatch, admin: User = De
             raise HTTPException(409, "That email address is already in use.")
     for key, value in updates.items():
         setattr(user, key, value.strip() if isinstance(value, str) else value)
+    if user.patient_profile:
+        user.patient_profile.updated_at = datetime.now(timezone.utc)
     log_action(db, admin.id, "patient_account_updated", "patient", patient_id, {"changed_fields": list(updates.keys())})
     db.commit()
     return patient_summary(user)
@@ -309,7 +352,7 @@ def list_patient_records(patient_id: int, admin: User = Depends(require_admin), 
     rows = db.query(PatientRecord).filter(PatientRecord.patient_id == patient_id, PatientRecord.is_archived.is_(False)).order_by(PatientRecord.created_at.desc()).all()
     return [{"id": r.id, "record_type": r.record_type, "title": r.title, "body": r.body,
              "patient_visible": r.patient_visible, "is_archived": r.is_archived, "has_file": bool(r.file_path), "original_filename": r.original_filename,
-             "created_at": r.created_at} for r in rows]
+             "record_date": r.record_date or r.created_at.date().isoformat(), "created_at": r.created_at} for r in rows]
 
 
 @router.post("/patients/{patient_id}/records", status_code=201)
@@ -319,7 +362,9 @@ def create_patient_record(patient_id: int, payload: RecordIn, admin: User = Depe
     if payload.record_type in {"prescription", "report"} and not payload.patient_visible:
         # Visibility is explicit; this branch documents that sensitive documents are private by default.
         pass
-    item = PatientRecord(patient_id=patient_id, created_by=admin.id, **payload.model_dump())
+    record_data = payload.model_dump()
+    record_data["record_date"] = record_data["record_date"] or date.today().isoformat()
+    item = PatientRecord(patient_id=patient_id, created_by=admin.id, **record_data)
     db.add(item); db.flush()
     log_action(db, admin.id, "patient_record_created", "patient_record", item.id,
                {"record_type": item.record_type, "patient_visible": item.patient_visible})
@@ -332,7 +377,9 @@ def update_patient_record(patient_id: int, record_id: int, payload: RecordIn, ad
     item = db.query(PatientRecord).filter(PatientRecord.id == record_id, PatientRecord.patient_id == patient_id, PatientRecord.is_archived.is_(False)).first()
     if not item:
         raise HTTPException(404, "Patient record not found.")
-    for key, value in payload.model_dump().items():
+    updates = payload.model_dump()
+    updates["record_date"] = updates["record_date"] or date.today().isoformat()
+    for key, value in updates.items():
         setattr(item, key, value)
     log_action(db, admin.id, "patient_record_updated", "patient_record", item.id,
                {"record_type": item.record_type, "patient_visible": item.patient_visible})
@@ -354,10 +401,14 @@ def archive_patient_record(patient_id: int, record_id: int, admin: User = Depend
 
 @router.post("/patients/{patient_id}/records/upload", status_code=201)
 async def upload_patient_record(patient_id: int, record_type: str = Form(...), title: str = Form(...),
-                                patient_visible: bool = Form(False), body: str = Form(""),
+                                patient_visible: bool = Form(False), body: str = Form(""), record_date: str = Form(""),
                                 file: UploadFile = File(...), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     if record_type not in {"diagnosis", "treatment", "report", "prescription", "note"}: raise HTTPException(422, "Invalid record type.")
     if not db.query(User).filter(User.id == patient_id, User.role == "patient").first(): raise HTTPException(404, "Patient not found.")
+    try:
+        parsed_record_date = date.fromisoformat(record_date) if record_date else date.today()
+    except ValueError as exc:
+        raise HTTPException(422, "Record date must be YYYY-MM-DD.") from exc
     allowed = {"application/pdf": {".pdf"}, "image/jpeg": {".jpg", ".jpeg"}, "image/png": {".png"}}
     suffix = Path(file.filename or "").suffix.lower()
     if file.content_type not in allowed or suffix not in allowed.get(file.content_type, set()):
@@ -375,7 +426,7 @@ async def upload_patient_record(patient_id: int, record_type: str = Form(...), t
     with open(path, "wb") as target: target.write(content)
     item = PatientRecord(patient_id=patient_id, created_by=admin.id, record_type=record_type,
                          title=title[:160], body=body[:10000], patient_visible=patient_visible,
-                         file_path=path, original_filename="".join(ch for ch in Path(file.filename or "document").name if ch.isprintable())[:180])
+                         record_date=parsed_record_date.isoformat(), file_path=path, original_filename="".join(ch for ch in Path(file.filename or "document").name if ch.isprintable())[:180])
     db.add(item); db.flush()
     log_action(db, admin.id, "patient_record_uploaded", "patient_record", item.id,
                {"record_type": record_type, "patient_visible": patient_visible})

@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import inspect, text
 from app.core.config import settings
 from app.db.session import Base, engine, SessionLocal
 from app.models import Department, Doctor, User, PatientProfile
@@ -38,6 +39,11 @@ def startup():
         if insecure_secret or not settings.cookie_secure or insecure_origin:
             raise RuntimeError("Production requires a unique SECRET_KEY (32+ characters), COOKIE_SECURE=true, and non-local FRONTEND_ORIGINS.")
     Base.metadata.create_all(bind=engine)
+    # Small forward-compatible additive migration for existing installations.
+    record_columns = {column["name"] for column in inspect(engine).get_columns("patient_records")}
+    if "record_date" not in record_columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE patient_records ADD COLUMN record_date VARCHAR(10)"))
     db = SessionLocal()
     try:
         if settings.seed_demo_data and settings.app_env != "production" and db.query(Department).count() == 0:

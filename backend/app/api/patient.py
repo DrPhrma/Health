@@ -50,4 +50,4 @@ def my_records(user: User = Depends(require_patient), db: Session = Depends(get_
     ).order_by(PatientRecord.created_at.desc()).all()
     return [{"id": r.id, "record_type": r.record_type, "title": r.title, "body": r.body,
              "has_file": bool(r.file_path), "original_filename": r.original_filename,
-             "created_at": r.created_at} for r in rows]
+             "record_date": r.record_date or r.created_at.date().isoformat(), "created_at": r.created_at} for r in rows]

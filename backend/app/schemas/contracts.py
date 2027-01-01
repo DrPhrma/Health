@@ -128,7 +128,18 @@ class RecordIn(BaseModel):
     record_type: str = Field(pattern="^(note|diagnosis|treatment|prescription|report)$")
     title: str = Field(min_length=2, max_length=160)
     body: str = Field(default="", max_length=10000)
+    record_date: str = Field(default="", max_length=10)
     patient_visible: bool = False
+
+    @field_validator("record_date")
+    @classmethod
+    def validate_record_date(cls, value: str):
+        if value:
+            try:
+                date.fromisoformat(value)
+            except ValueError as exc:
+                raise ValueError("Record date must be a valid YYYY-MM-DD date.") from exc
+        return value
 
 
 class AdminPatientPatch(BaseModel):

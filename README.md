@@ -10,6 +10,8 @@ A modular, two-interface hospital patient portal built with **React + Vite + Tai
 - Patient-first landing page explaining the personal health record workflow.
 - Patient self-registration and login.
 - Unique UHID assigned at registration.
+- Print/save a patient identity card and patient medical-history PDF from the browser print dialog.
+- Clear profile-save confirmation and last-updated timestamp.
 - Editable health intake form: DOB/age, sex, height, weight, symptoms, self-reported reason/condition, allergies, existing conditions, medicines, medical history and emergency contact.
 - View hospital-approved diagnoses, treatment notes, prescriptions, reports and securely download attached PDF/JPG/PNG files.
 
@@ -17,6 +19,8 @@ A modular, two-interface hospital patient portal built with **React + Vite + Tai
 - One super-admin account created through a private CLI setup command; there is no public admin registration endpoint.
 - Command-centre metrics, patient register/search, account creation and archival.
 - Review patient-submitted general and health details; add diagnoses, treatment entries, prescriptions, reports and admin notes; choose whether each record is visible to the patient.
+- Disease-aware search, active/archived filters, bulk CSV export with health-profile summaries, and printable individual patient files.
+- Diagnosis and treatment records carry a separate clinical date; the dashboard shows monthly registrations and record-type statistics.
 - Activity/audit events for record and account changes.
 
 ### Explicitly out of scope for v1
@@ -161,12 +165,12 @@ The full database/entity map, access matrix, architecture flow and detailed API 
 | `GET /api/patient/records` | Patient | Own patient-visible records |
 | `GET /api/admin/overview` | Admin | Dashboard metrics and activity |
 | `GET /api/admin/patients` | Admin | Patient list |
-| `POST /api/admin/patients/search` | Admin | Search patient register without PII in query strings |
+| `POST /api/admin/patients/search?status=all|active|archived` | Admin | Search by name, contact, UHID, patient-reported condition and record text |
 | `POST /api/admin/patients` | Admin | Create patient account |
 | `GET/PATCH /api/admin/patients/{id}` | Admin | Read/update patient account details |
 | `GET/PATCH /api/admin/patients/{id}/profile` | Admin | Read/update patient-submitted health profile |
 | `POST /api/admin/patients/{id}/archive` | Admin | Archive account, retain history |
-| `/api/admin/patients/{id}/records` | Admin | Add/edit/archive diagnoses, treatment entries, prescriptions, reports and private notes |
+| `/api/admin/patients/{id}/records` | Admin | Add/edit/archive dated diagnoses, treatment entries, prescriptions, reports and private notes |
 | `/api/files/{record_id}` | Record owner or admin | Authorized private file download |
 | `GET /api/admin/audit` | Admin | Review activity events |
 
