@@ -1,7 +1,6 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
 :root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #15233b; background: #f5f8fc; font-synthesis: none; text-rendering: optimizeLegibility; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; min-height: 100vh; background: #f5f8fc; }
@@ -25,4 +24,25 @@ button { cursor: pointer; }
 .table-row { border-bottom: 1px solid #eef2f7; }
 .table-row:last-child { border-bottom: 0; }
 .pill { display: inline-flex; align-items: center; border-radius: 99px; padding: 5px 9px; font-size: 11px; font-weight: 700; }
+.theme-toggle { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border:1px solid #dce4ef; border-radius:12px; color:#52647e; background:white; }
+.theme-toggle:hover { background:#f2f6fc; }
+.dark body { background:#0b1220; color:#e5edf8; }
+.dark .surface { background:#111c2e; border-color:#26354b; box-shadow:0 12px 36px rgba(0,0,0,.18); }
+.dark .input { background:#0c1728; color:#e5edf8; border-color:#33445d; }
+.dark .input::placeholder { color:#718096; }
+.dark .label { color:#a6b4c8; }
+.dark .btn-secondary { background:#142238; border-color:#34445d; color:#d7e2f1; }
+.dark .btn-secondary:hover { background:#1b2d47; }
+.dark .table-row { border-color:#26354b; }
+.dark .bg-white { background-color:#111c2e !important; }
+.dark .bg-canvas { background-color:#0b1220 !important; }
+.dark .text-ink, .dark .text-slate-900, .dark .text-slate-800, .dark .text-slate-700 { color:#e5edf8 !important; }
+.dark .text-slate-600 { color:#bdc9d9 !important; }
+.dark .text-slate-500 { color:#9aabc1 !important; }
+.dark .border-slate-200, .dark .border-slate-100 { border-color:#26354b !important; }
+.dark .bg-slate-50, .dark .bg-slate-100 { background-color:#172438 !important; }
+.dark .bg-blue-50 { background-color:#142b4b !important; }
+.dark .text-blue-900 { color:#c9ddff !important; }
+.dark .theme-toggle { color:#e8c86a; background:#142238; border-color:#34445d; }
+.dark .surface .text-slate-400 { color:#91a2b9 !important; }
 @media print { .no-print { display: none !important; } body { background: white; } .surface { box-shadow: none; } }
